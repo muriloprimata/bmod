@@ -1,6 +1,7 @@
 #include "renderer.h"
 
 // bytecode gerado no CI por: fxc ... shaders/basic.hlsl  (veja .github/workflows/xbox.yml)
+#include <Windows.h>
 #include "shader_ps.h"
 #include "shader_vs.h"
 
