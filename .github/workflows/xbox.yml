@@ -24,7 +24,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "fxc PS falhou" }
 
       - name: Configurar (UWP x64)
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore "-DCMAKE_SYSTEM_VERSION=10.0"
 
       - name: Compilar
         run: cmake --build build --config Release
