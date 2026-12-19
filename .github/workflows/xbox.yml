@@ -1,0 +1,79 @@
+name: xbox-build
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  uwp:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar shaders (fxc)
+        shell: pwsh
+        run: |
+          $sdk = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Directory |
+                 Where-Object { $_.Name -match '^10\.' } | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          $fxc = Join-Path $sdk.FullName "x64\fxc.exe"
+          New-Item -ItemType Directory -Force generated | Out-Null
+          & $fxc /nologo /T vs_5_0 /E VS /Fh generated/shader_vs.h /Vn g_vs shaders/basic.hlsl
+          if ($LASTEXITCODE -ne 0) { throw "fxc VS falhou" }
+          & $fxc /nologo /T ps_5_0 /E PS /Fh generated/shader_ps.h /Vn g_ps shaders/basic.hlsl
+          if ($LASTEXITCODE -ne 0) { throw "fxc PS falhou" }
+
+      - name: Configurar (UWP x64)
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0
+
+      - name: Compilar
+        run: cmake --build build --config Release
+
+      - name: Conteúdo extra (opcional, release "content" com packs.zip)
+        shell: pwsh
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download content -p packs.zip -D dl
+          Expand-Archive dl/packs.zip -DestinationPath extra -Force
+
+      - name: Montar o pacote
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem build -Recurse -Filter bmod.exe | Select-Object -First 1
+          if (-not $exe) { throw "bmod.exe nao encontrado" }
+          New-Item -ItemType Directory -Force stage/Assets, out | Out-Null
+          Copy-Item $exe.FullName stage/
+          Copy-Item package/AppxManifest.xml stage/
+          if (Test-Path packs) { Copy-Item packs stage/packs -Recurse }
+          if (Test-Path extra) { New-Item -ItemType Directory -Force stage/packs | Out-Null; Copy-Item extra/* stage/packs -Recurse -Force }
+
+          Add-Type -AssemblyName System.Drawing
+          foreach ($i in @(@("StoreLogo",50), @("Square44x44Logo",44), @("Square150x150Logo",150))) {
+            $bmp = New-Object System.Drawing.Bitmap $i[1], $i[1]
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.Clear([System.Drawing.Color]::FromArgb(32, 32, 32))
+            $bmp.Save("stage/Assets/$($i[0]).png", [System.Drawing.Imaging.ImageFormat]::Png)
+          }
+
+          $sdk = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Directory |
+                 Where-Object { $_.Name -match '^10\.' } | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          $bin = Join-Path $sdk.FullName "x64"
+
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=BMod" -KeyUsage DigitalSignature `
+                    -FriendlyName "BMod dev" -CertStoreLocation "Cert:\CurrentUser\My" `
+                    -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pwd = ConvertTo-SecureString -String "bmod" -Force -AsPlainText
+          Export-PfxCertificate -Cert "Cert:\CurrentUser\My\$($cert.Thumbprint)" -FilePath bmod.pfx -Password $pwd | Out-Null
+          Export-Certificate -Cert $cert -FilePath out/bmod.cer | Out-Null
+
+          & "$bin\makeappx.exe" pack /d stage /p out/bmod.msix /nv /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx falhou" }
+          & "$bin\signtool.exe" sign /fd SHA256 /f bmod.pfx /p bmod out/bmod.msix
+          if ($LASTEXITCODE -ne 0) { throw "signtool falhou" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bmod-xbox
+          path: out/*

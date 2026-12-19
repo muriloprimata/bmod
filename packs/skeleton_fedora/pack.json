@@ -1,0 +1,43 @@
+{
+  "id": "skeleton_fedora",
+  "type": "skin",
+  "name": "Esqueleto de Fedora",
+  "version": "0.1.0",
+  "author": "B mod (gerado por script)",
+  "license": "CC0-1.0",
+  "model": "skeleton_fedora.glb",
+  "bone_map": {
+    "hips": "Hips",
+    "spine": "Spine",
+    "chest": "Chest",
+    "neck": "Neck",
+    "head": "Head",
+    "shoulder_l": "Shoulder_L",
+    "upper_arm_l": "UpperArm_L",
+    "lower_arm_l": "LowerArm_L",
+    "hand_l": "Hand_L",
+    "upper_leg_l": "UpperLeg_L",
+    "lower_leg_l": "LowerLeg_L",
+    "foot_l": "Foot_L",
+    "shoulder_r": "Shoulder_R",
+    "upper_arm_r": "UpperArm_R",
+    "lower_arm_r": "LowerArm_R",
+    "hand_r": "Hand_R",
+    "upper_leg_r": "UpperLeg_R",
+    "lower_leg_r": "LowerLeg_R",
+    "foot_r": "Foot_R"
+  },
+  "attachments": [
+    {
+      "id": "fedora",
+      "node": "Fedora",
+      "bone": "Head",
+      "detachable": true,
+      "mass_kg": 0.1
+    }
+  ],
+  "ragdoll": {
+    "total_mass_kg": 10,
+    "height_m": 1.78
+  }
+}
