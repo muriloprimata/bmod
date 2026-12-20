@@ -1,3 +1,4 @@
+#define NOMINMAX
 // B mod - app UWP (Xbox Dev Mode): mapa + esqueleto + primeira pessoa com pé de cabra.
 #include <unknwn.h>
 #include <windows.h>
@@ -170,7 +171,7 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
 
         m_renderer = std::make_unique<bmod::Renderer>();
         std::string err;
-        if (!m_renderer->init(get_unknown(window), w, h, err)) {
+        if (!m_renderer->init(winrt::get_unknown(window), w, h, err)) {
             log("ERRO init: " + err);
             return;
         }

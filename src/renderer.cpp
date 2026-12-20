@@ -1,3 +1,4 @@
+#define NOMINMAX
 #include "renderer.h"
 
 #include <d3d11.h>
