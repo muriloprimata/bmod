@@ -1,14 +1,13 @@
-#define NOMINMAX
 #include "renderer.h"
-
-// bytecode gerado no CI por: fxc ... shaders/basic.hlsl  (veja .github/workflows/xbox.yml)
-#include <Windows.h>
-#include "shader_ps.h"
-#include "shader_vs.h"
 
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <wrl/client.h>
+
+// bytecode gerado no CI por: fxc ... shaders/basic.hlsl  (veja .github/workflows/xbox.yml)
+// (precisa vir DEPOIS dos headers do Windows: usa o tipo BYTE)
+#include "shader_ps.h"
+#include "shader_vs.h"
 
 #include <algorithm>
 #include <cmath>
@@ -56,15 +55,6 @@ void look_dir(float* m, const float* eye, const float* f /*frente, normalizada*/
     m[15] = 1.f;
 }
 
-void mul4(const float* a, const float* b, float* o) {  // o = a * b (coluna-major)
-    for (int c = 0; c < 4; c++)
-        for (int r = 0; r < 4; r++) {
-            float s = 0;
-            for (int k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
-            o[c * 4 + r] = s;
-        }
-}
-
 struct FrameCB { float viewProj[16]; float sun[4]; float eye[4]; };
 struct ObjCB { float world[16]; };
 struct MatCB { float color[4]; float flags[4]; };
@@ -100,8 +90,8 @@ struct Renderer::Impl {
     ComPtr<ID3D11DepthStencilState> dsOpaque, dsNoWrite;
     ComPtr<ID3D11ShaderResourceView> white;
     std::vector<GpuModel> models;
-    std::vector<GpuModel> viewmodels;
-    bool viewmodel_visible = true;
+    std::vector<GpuModel> viewmodels;  // 0 ou 1
+    bool vm_visible = true;
     int w = 0, h = 0;
     float clear[4] = {0.1f, 0.13f, 0.18f, 1.f};
 
@@ -148,6 +138,9 @@ struct Renderer::Impl {
         ctx->GenerateMips(srv.Get());
         return srv;
     }
+
+    bool build_model(const Model& m, const float* world, GpuModel& gm, std::string& err);
+    void draw_list(std::vector<GpuModel>& list);
 
     bool make_depth() {
         D3D11_TEXTURE2D_DESC dd = {};
@@ -261,15 +254,14 @@ bool Renderer::init(void* core_window, int width, int height, std::string& err) 
     return true;
 }
 
-bool Renderer::add_model(const Model& m, const float* world, std::string& err) {
-    GpuModel gm;
+bool Renderer::Impl::build_model(const Model& m, const float* world, GpuModel& gm, std::string& err) {
     static const float kIdent[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     memcpy(gm.world, world ? world : kIdent, sizeof(gm.world));
 
     gm.srvs.resize(m.images.size());
     for (size_t i = 0; i < m.images.size(); i++) {
         Pixels px;
-        if (decode_image(m.images[i], px)) gm.srvs[i] = d->make_texture(px);
+        if (decode_image(m.images[i], px)) gm.srvs[i] = make_texture(px);
     }
     for (const Primitive& p : m.prims) {
         if (p.vertices.empty() || p.indices.empty()) continue;
@@ -280,15 +272,15 @@ bool Renderer::add_model(const Model& m, const float* world, std::string& err) {
         bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
         bd.ByteWidth = (UINT)(p.vertices.size() * sizeof(Vertex));
         sd.pSysMem = p.vertices.data();
-        if (FAILED(d->dev->CreateBuffer(&bd, &sd, &gp.vb))) { err = "vertex buffer falhou"; return false; }
+        if (FAILED(dev->CreateBuffer(&bd, &sd, &gp.vb))) { err = "vertex buffer falhou"; return false; }
         bd.BindFlags = D3D11_BIND_INDEX_BUFFER;
         bd.ByteWidth = (UINT)(p.indices.size() * sizeof(uint32_t));
         sd.pSysMem = p.indices.data();
-        if (FAILED(d->dev->CreateBuffer(&bd, &sd, &gp.ib))) { err = "index buffer falhou"; return false; }
+        if (FAILED(dev->CreateBuffer(&bd, &sd, &gp.ib))) { err = "index buffer falhou"; return false; }
         gp.index_count = (UINT)p.indices.size();
 
         gp.mat = MatCB{{1, 1, 1, 1}, {0, 0, 0, 0}};
-        ID3D11ShaderResourceView* tex = d->white.Get();
+        ID3D11ShaderResourceView* tex = white.Get();
         if (p.material >= 0 && p.material < (int)m.materials.size()) {
             const Material& mt = m.materials[p.material];
             memcpy(gp.mat.color, mt.base_color, sizeof(gp.mat.color));
@@ -301,19 +293,58 @@ bool Renderer::add_model(const Model& m, const float* world, std::string& err) {
         gp.srv = tex;
         gm.prims.push_back(std::move(gp));
     }
+    return true;
+}
+
+// desenha uma lista de modelos: passe 0 = opacos, passe 1 = transparentes
+void Renderer::Impl::draw_list(std::vector<GpuModel>& list) {
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 0) {
+            ctx->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+            ctx->OMSetDepthStencilState(dsOpaque.Get(), 0);
+        } else {
+            ctx->OMSetBlendState(bsAlpha.Get(), nullptr, 0xffffffff);
+            ctx->OMSetDepthStencilState(dsNoWrite.Get(), 0);
+        }
+        for (GpuModel& gm : list) {
+            ObjCB oc;
+            memcpy(oc.world, gm.world, sizeof(oc.world));
+            ctx->UpdateSubresource(cbObj.Get(), 0, nullptr, &oc, 0, 0);
+            for (GpuPrim& gp : gm.prims) {
+                if (gp.blend != (pass == 1)) continue;
+                ctx->RSSetState(gp.double_sided ? rsNone.Get() : rsBack.Get());
+                ctx->UpdateSubresource(cbMat.Get(), 0, nullptr, &gp.mat, 0, 0);
+                ctx->PSSetShaderResources(0, 1, &gp.srv);
+                UINT stride = sizeof(Vertex), offset = 0;
+                ID3D11Buffer* vb2 = gp.vb.Get();
+                ctx->IASetVertexBuffers(0, 1, &vb2, &stride, &offset);
+                ctx->IASetIndexBuffer(gp.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+                ctx->DrawIndexed(gp.index_count, 0, 0);
+            }
+        }
+    }
+}
+
+bool Renderer::add_model(const Model& m, const float* world, std::string& err) {
+    GpuModel gm;
+    if (!d->build_model(m, world, gm, err)) return false;
     d->models.push_back(std::move(gm));
     return true;
 }
 
 bool Renderer::add_viewmodel(const Model& m, std::string& err) {
-    if (!add_model(m, nullptr, err)) return false;
-    d->viewmodels.push_back(std::move(d->models.back()));
-    d->models.pop_back();
+    GpuModel gm;
+    if (!d->build_model(m, nullptr, gm, err)) return false;
+    d->viewmodels.clear();
+    d->viewmodels.push_back(std::move(gm));
     return true;
 }
 
-void Renderer::set_viewmodel_visible(bool v) { d->viewmodel_visible = v; }
+void Renderer::set_viewmodel_world(const float* world) {
+    if (!d->viewmodels.empty() && world) memcpy(d->viewmodels[0].world, world, 16 * sizeof(float));
+}
 
+void Renderer::set_viewmodel_visible(bool v) { d->vm_visible = v; }
 
 void Renderer::render(const Camera& cam) {
     Impl& s = *d;
@@ -322,7 +353,7 @@ void Renderer::render(const Camera& cam) {
     look_dir(view, cam.pos, f);
     perspective(proj, 1.15f, (float)s.w / (float)s.h, 0.1f, 3000.f);
     FrameCB fc;
-    mul4(proj, view, fc.viewProj);
+    mat_mul(proj, view, fc.viewProj);
     float sun[4] = {-0.4f, -0.8f, -0.45f, 0};
     normalize3(sun);
     memcpy(fc.sun, sun, sizeof(sun));
@@ -345,61 +376,24 @@ void Renderer::render(const Camera& cam) {
     ID3D11SamplerState* smp = s.sampler.Get();
     s.ctx->PSSetSamplers(0, 1, &smp);
 
-    for (int pass = 0; pass < 2; pass++) {  // 0 = opaco, 1 = transparente
-        if (pass == 0) {
-            s.ctx->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-            s.ctx->OMSetDepthStencilState(s.dsOpaque.Get(), 0);
-        } else {
-            s.ctx->OMSetBlendState(s.bsAlpha.Get(), nullptr, 0xffffffff);
-            s.ctx->OMSetDepthStencilState(s.dsNoWrite.Get(), 0);
-        }
-        for (GpuModel& gm : s.models) {
-            ObjCB oc;
-            memcpy(oc.world, gm.world, sizeof(oc.world));
-            s.ctx->UpdateSubresource(s.cbObj.Get(), 0, nullptr, &oc, 0, 0);
-            for (GpuPrim& gp : gm.prims) {
-                if (gp.blend != (pass == 1)) continue;
-                s.ctx->RSSetState(gp.double_sided ? s.rsNone.Get() : s.rsBack.Get());
-                s.ctx->UpdateSubresource(s.cbMat.Get(), 0, nullptr, &gp.mat, 0, 0);
-                s.ctx->PSSetShaderResources(0, 1, &gp.srv);
-                UINT stride = sizeof(Vertex), offset = 0;
-                ID3D11Buffer* vb = gp.vb.Get();
-                s.ctx->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
-                s.ctx->IASetIndexBuffer(gp.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
-                s.ctx->DrawIndexed(gp.index_count, 0, 0);
-            }
-        }
-    }
-    if (s.viewmodel_visible && !s.viewmodels.empty()) {
-        s.ctx->ClearDepthStencilView(s.dsv.Get(), D3D11_CLEAR_DEPTH, 1.f, 0);
-        float vmView[16], vmProj[16], vmVP[16];
-        float vmPos[3] = {0.0f, 0.0f, 0.0f};
-        float vmDir[3] = {0.0f, 0.0f, -1.0f};
-        look_dir(vmView, vmPos, vmDir);
-        perspective(vmProj, 0.9f, (float)s.w / (float)s.h, 0.01f, 10.f);
-        mul4(vmProj, vmView, vmVP);
-        FrameCB vfc = fc;
-        memcpy(vfc.viewProj, vmVP, sizeof(vmVP));
-        vfc.eye[0] = 0; vfc.eye[1] = 0; vfc.eye[2] = 0; vfc.eye[3] = 1;
-        s.ctx->UpdateSubresource(s.cbFrame.Get(), 0, nullptr, &vfc, 0, 0);
-        for (GpuModel& gm : s.viewmodels) {
-            ObjCB oc;
-            float w[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0.28f,-0.28f,0.55f,1};
-            memcpy(oc.world, w, sizeof(oc.world));
-            s.ctx->UpdateSubresource(s.cbObj.Get(), 0, nullptr, &oc, 0, 0);
-            for (GpuPrim& gp : gm.prims) {
-                s.ctx->RSSetState(gp.double_sided ? s.rsNone.Get() : s.rsBack.Get());
-                s.ctx->UpdateSubresource(s.cbMat.Get(), 0, nullptr, &gp.mat, 0, 0);
-                s.ctx->PSSetShaderResources(0, 1, &gp.srv);
-                UINT stride = sizeof(Vertex), offset = 0;
-                ID3D11Buffer* vb = gp.vb.Get();
-                s.ctx->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
-                s.ctx->IASetIndexBuffer(gp.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
-                s.ctx->DrawIndexed(gp.index_count, 0, 0);
-            }
-        }
-    }
+    s.draw_list(s.models);
 
+    // viewmodel: limpa o depth (nunca some dentro de parede) e desenha no espaço da câmera
+    if (s.vm_visible && !s.viewmodels.empty()) {
+        s.ctx->ClearDepthStencilView(s.dsv.Get(), D3D11_CLEAR_DEPTH, 1.f, 0);
+        float vproj[16];
+        perspective(vproj, 0.95f, (float)s.w / (float)s.h, 0.02f, 10.f);
+        FrameCB vc;
+        memcpy(vc.viewProj, vproj, sizeof(vproj));
+        // a luz continua vindo do mesmo lugar do mundo: gira ela pro espaço da câmera
+        vc.sun[0] = view[0] * sun[0] + view[4] * sun[1] + view[8] * sun[2];
+        vc.sun[1] = view[1] * sun[0] + view[5] * sun[1] + view[9] * sun[2];
+        vc.sun[2] = view[2] * sun[0] + view[6] * sun[1] + view[10] * sun[2];
+        vc.sun[3] = 0;
+        vc.eye[0] = vc.eye[1] = vc.eye[2] = 0; vc.eye[3] = 1;
+        s.ctx->UpdateSubresource(s.cbFrame.Get(), 0, nullptr, &vc, 0, 0);
+        s.draw_list(s.viewmodels);
+    }
     s.swap->Present(1, 0);
 }
 

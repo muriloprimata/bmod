@@ -1,4 +1,4 @@
-// B mod - app UWP (Xbox Dev Mode): carrega o mapa e o esqueleto e deixa voar com o controle.
+// B mod - app UWP (Xbox Dev Mode): mapa + esqueleto + primeira pessoa com pé de cabra.
 #include <unknwn.h>
 #include <windows.h>
 
@@ -11,8 +11,10 @@
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.UI.Core.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <memory>
 #include <string>
@@ -55,9 +57,21 @@ bmod::Model make_ground() {
 }
 
 struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
+    static constexpr float kEye = 1.6f;  // altura dos olhos andando (sem colisão ainda: o chão é y = 0)
+
     bool m_closed = false;
     bmod::Camera m_cam;
     std::unique_ptr<bmod::Renderer> m_renderer;
+    GamepadButtons m_prev = GamepadButtons::None;
+    bool m_fly = false;   // Menu: alterna andar / voar
+    bool m_tune = false;  // View: liga/desliga o ajuste do pé de cabra
+
+    // pé de cabra (viewmodel)
+    bool m_vm_ok = false;
+    float m_vm_off[3] = {0.22f, -0.24f, -0.48f};
+    float m_vm_yaw = 0.f, m_vm_pitch = 0.f, m_vm_roll = 0.f, m_vm_scale = 1.f;
+    float m_vm_base = 1.f, m_vm_center[3] = {0, 0, 0};
+    float m_tune_log = 0.f;
 
     IFrameworkView CreateView() { return *this; }
     void Initialize(CoreApplicationView const&) {}
@@ -85,6 +99,60 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         return true;
     }
 
+    // matriz do pé de cabra no espaço da câmera: T * Ry * Rx * Rz * S * C(centraliza)
+    void apply_vm() {
+        float T[16], Ry[16], Rx[16], Rz[16], S[16], C[16], M[16];
+        bmod::mat_translate(T, m_vm_off[0], m_vm_off[1], m_vm_off[2]);
+        bmod::mat_roty(Ry, m_vm_yaw);
+        bmod::mat_rotx(Rx, m_vm_pitch);
+        bmod::mat_rotz(Rz, m_vm_roll);
+        bmod::mat_scale(S, m_vm_base * m_vm_scale);
+        bmod::mat_translate(C, -m_vm_center[0], -m_vm_center[1], -m_vm_center[2]);
+        bmod::mat_mul(T, Ry, M);
+        bmod::mat_mul(M, Rx, M);
+        bmod::mat_mul(M, Rz, M);
+        bmod::mat_mul(M, S, M);
+        bmod::mat_mul(M, C, M);
+        m_renderer->set_viewmodel_world(M);
+    }
+
+    void log_vm(const char* why) {
+        char buf[256];
+        snprintf(buf, sizeof(buf), "VIEWMODEL (%s) off=(%.3f, %.3f, %.3f) yaw=%.3f pitch=%.3f roll=%.3f escala=%.3f",
+                 why, m_vm_off[0], m_vm_off[1], m_vm_off[2], m_vm_yaw, m_vm_pitch, m_vm_roll, m_vm_scale);
+        log(buf);
+    }
+
+    bool load_viewmodel(const std::string& path) {
+        bmod::Model model;
+        std::string err;
+        if (!bmod::load_gltf(path, model, err)) {
+            log("viewmodel: nao carregou " + path + ": " + err);
+            return false;
+        }
+        float sz[3];
+        for (int i = 0; i < 3; i++) {
+            sz[i] = model.bmax[i] - model.bmin[i];
+            m_vm_center[i] = 0.5f * (model.bmin[i] + model.bmax[i]);
+        }
+        float longest = std::max(sz[0], std::max(sz[1], sz[2]));
+        if (longest < 1e-6f) { log("viewmodel: modelo vazio"); return false; }
+        m_vm_base = 0.55f / longest;  // o maior lado do modelo fica com ~0,55 m
+        // se o modelo é "em pé" (eixo Y mais comprido), inclina pra frente
+        m_vm_pitch = (sz[1] >= sz[0] && sz[1] >= sz[2]) ? -0.6f : 0.f;
+        if (!m_renderer->add_viewmodel(model, err)) {
+            log("viewmodel: GPU falhou: " + err);
+            return false;
+        }
+        char buf[200];
+        snprintf(buf, sizeof(buf), "viewmodel ok %s | tamanho %.3f x %.3f x %.3f", path.c_str(), sz[0], sz[1], sz[2]);
+        log(buf);
+        m_vm_ok = true;
+        apply_vm();
+        log_vm("inicial");
+        return true;
+    }
+
     void Run() {
         CoreWindow window = CoreWindow::GetForCurrentThread();
         window.Activate();
@@ -102,7 +170,7 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
 
         m_renderer = std::make_unique<bmod::Renderer>();
         std::string err;
-        if (!m_renderer->init(winrt::get_unknown(window), w, h, err)) {
+        if (!m_renderer->init(get_unknown(window), w, h, err)) {
             log("ERRO init: " + err);
             return;
         }
@@ -113,29 +181,22 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         for (const auto& r : roots) {
             if (!map_ok) map_ok = load_pack(r + "gm_construct\\scene.gltf", nullptr);
             if (!skel_ok) skel_ok = load_pack(r + "skeleton_fedora\\skeleton_fedora.glb", nullptr);
+            if (!m_vm_ok) load_viewmodel(r + "crowbar\\scene.gltf");
         }
         if (!map_ok) {
             bmod::Model ground = make_ground();
             m_renderer->add_model(ground, nullptr, err);
             log("sem mapa: usando chao simples");
         }
-        // azul escuro = tudo ok | amarelo = sem mapa | vermelho = sem esqueleto
-        bmod::Model crowbar;
-        std::string crowbar_err;
-        const std::string crowbarPath = install + "\\Textures\\guns\\crowbarfodastico\\scene.gltf";
-        if (bmod::load_gltf(crowbarPath, crowbar, crowbar_err)) {
-            m_renderer->add_viewmodel(crowbar, crowbar_err);
-        } else {
-            log("crowbar falhou: " + crowbar_err);
-        }
         m_renderer->set_viewmodel_visible(true);
-
+        // azul escuro = tudo ok | amarelo = sem mapa | vermelho = sem esqueleto
         if (map_ok && skel_ok) m_renderer->set_clear_color(0.10f, 0.13f, 0.18f);
         else if (!skel_ok) m_renderer->set_clear_color(0.45f, 0.10f, 0.10f);
         else m_renderer->set_clear_color(0.40f, 0.35f, 0.10f);
 
-        m_cam.pos[0] = 0.f; m_cam.pos[1] = 3.f; m_cam.pos[2] = 8.f;
-        m_cam.pitch = -0.15f;
+        m_cam.pos[0] = 0.f; m_cam.pos[1] = kEye; m_cam.pos[2] = 8.f;
+        m_cam.pitch = 0.f;
+        log("controles: LS anda | RS olha | RB corre | LB devagar | Menu = andar/voar | View = ajustar pe de cabra");
 
         auto last = std::chrono::steady_clock::now();
         while (!m_closed) {
@@ -153,24 +214,78 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         auto pads = Gamepad::Gamepads();
         if (pads.Size() == 0) return;
         GamepadReading r = pads.GetAt(0).GetCurrentReading();
+        const GamepadButtons cur = r.Buttons;
+        auto held = [&](GamepadButtons b) { return (cur & b) == b; };
+        auto pressed = [&](GamepadButtons b) { return held(b) && (m_prev & b) != b; };
         auto dz = [](double v) { return std::abs(v) < 0.15 ? 0.f : (float)v; };
         float lx = dz(r.LeftThumbstickX), ly = dz(r.LeftThumbstickY);
         float rx = dz(r.RightThumbstickX), ry = dz(r.RightThumbstickY);
-        bool fast = (r.Buttons & GamepadButtons::RightShoulder) == GamepadButtons::RightShoulder;
-        bool slow = (r.Buttons & GamepadButtons::LeftShoulder) == GamepadButtons::LeftShoulder;
-        float speed = 8.f * (fast ? 5.f : 1.f) * (slow ? 0.25f : 1.f);
 
+        if (pressed(GamepadButtons::Menu)) {
+            m_fly = !m_fly;
+            if (!m_fly) m_cam.pos[1] = kEye;
+            char buf[160];
+            snprintf(buf, sizeof(buf), "modo %s | pos=(%.2f, %.2f, %.2f)", m_fly ? "VOAR" : "ANDAR",
+                     m_cam.pos[0], m_cam.pos[1], m_cam.pos[2]);
+            log(buf);
+        }
+        if (pressed(GamepadButtons::View)) {
+            m_tune = !m_tune;
+            log_vm(m_tune ? "ajuste ligado" : "ajuste desligado");
+        }
+
+        // olhar
         m_cam.yaw += rx * 2.2f * dt;
         m_cam.pitch += ry * 1.8f * dt;
         if (m_cam.pitch > 1.5f) m_cam.pitch = 1.5f;
         if (m_cam.pitch < -1.5f) m_cam.pitch = -1.5f;
 
+        // mover
+        float speed = m_fly ? 8.f : 5.f;
+        if (!m_tune) {  // no modo ajuste os ombros mexem no pé de cabra
+            if (held(GamepadButtons::RightShoulder)) speed *= m_fly ? 5.f : 2.f;
+            if (held(GamepadButtons::LeftShoulder)) speed *= 0.25f;
+        }
         float cy = std::cos(m_cam.yaw), sy = std::sin(m_cam.yaw);
         float cp = std::cos(m_cam.pitch), sp = std::sin(m_cam.pitch);
-        float fwd[3] = {sy * cp, sp, -cy * cp};
         float rgt[3] = {cy, 0.f, sy};
-        for (int i = 0; i < 3; i++) m_cam.pos[i] += (fwd[i] * ly + rgt[i] * lx) * speed * dt;
-        m_cam.pos[1] += ((float)r.RightTrigger - (float)r.LeftTrigger) * speed * dt;
+        if (m_fly) {
+            float fwd[3] = {sy * cp, sp, -cy * cp};
+            for (int i = 0; i < 3; i++) m_cam.pos[i] += (fwd[i] * ly + rgt[i] * lx) * speed * dt;
+            if (!m_tune) m_cam.pos[1] += ((float)r.RightTrigger - (float)r.LeftTrigger) * speed * dt;
+        } else {
+            float fwd[3] = {sy, 0.f, -cy};  // andando: só no plano
+            m_cam.pos[0] += (fwd[0] * ly + rgt[0] * lx) * speed * dt;
+            m_cam.pos[2] += (fwd[2] * ly + rgt[2] * lx) * speed * dt;
+            m_cam.pos[1] = kEye;
+        }
+
+        // ajuste do pé de cabra (View liga/desliga)
+        if (m_tune && m_vm_ok) {
+            bool changed = false;
+            auto adj = [&](float& v, float d) { v += d * dt; changed = true; };
+            const float mv = 0.4f, rot = 1.2f;
+            if (held(GamepadButtons::DPadLeft)) adj(m_vm_off[0], -mv);
+            if (held(GamepadButtons::DPadRight)) adj(m_vm_off[0], mv);
+            if (held(GamepadButtons::DPadUp)) adj(m_vm_off[1], mv);
+            if (held(GamepadButtons::DPadDown)) adj(m_vm_off[1], -mv);
+            if (held(GamepadButtons::LeftShoulder)) adj(m_vm_off[2], -mv);
+            if (held(GamepadButtons::RightShoulder)) adj(m_vm_off[2], mv);
+            if (held(GamepadButtons::A)) adj(m_vm_yaw, rot);
+            if (held(GamepadButtons::B)) adj(m_vm_yaw, -rot);
+            if (held(GamepadButtons::X)) adj(m_vm_pitch, rot);
+            if (held(GamepadButtons::Y)) adj(m_vm_pitch, -rot);
+            if (r.LeftTrigger > 0.3) adj(m_vm_roll, -rot);
+            if (r.RightTrigger > 0.3) adj(m_vm_roll, rot);
+            if (held(GamepadButtons::LeftThumbstick)) { m_vm_scale *= 1.f - 0.8f * dt; changed = true; }
+            if (held(GamepadButtons::RightThumbstick)) { m_vm_scale *= 1.f + 0.8f * dt; changed = true; }
+            if (changed) {
+                apply_vm();
+                m_tune_log += dt;
+                if (m_tune_log > 1.5f) { m_tune_log = 0.f; log_vm("ajustando"); }
+            }
+        }
+        m_prev = cur;
     }
 };
 
