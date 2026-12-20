@@ -346,6 +346,40 @@ void Renderer::set_viewmodel_world(const float* world) {
     if (!d->viewmodels.empty() && world) memcpy(d->viewmodels[0].world, world, 16 * sizeof(float));
 }
 
+bool Renderer::add_box_model(std::string& err) {
+    Model m;
+    Material mt;
+    mt.base_color[0] = 0.85f; mt.base_color[1] = 0.55f; mt.base_color[2] = 0.25f;
+    m.materials.push_back(mt);
+    Primitive p;
+    p.material = 0;
+    const float h = 0.3f;
+    const float xs[8] = {-h,-h,-h,-h, h,h,h,h};
+    const float ys[8] = {-h,-h,h,h, -h,-h,h,h};
+    const float zs[8] = {-h,h,-h,h, -h,h,-h,h};
+    for (int i = 0; i < 8; i++) {
+        Vertex v = {};
+        v.pos[0] = xs[i]; v.pos[1] = ys[i]; v.pos[2] = zs[i];
+        v.nrm[0] = xs[i]; v.nrm[1] = ys[i]; v.nrm[2] = zs[i];
+        p.vertices.push_back(v);
+    }
+    p.indices = {
+        0,1,3, 0,3,2, 4,6,7, 4,7,5, 0,4,5, 0,5,1,
+        2,3,7, 2,7,6, 0,2,6, 0,6,4, 1,5,7, 1,7,3
+    };
+    m.prims.push_back(p);
+    return add_model(m, nullptr, err);
+}
+
+void Renderer::set_box_world(int i, const float* world) {
+    if (i >= 0 && i < (int)d->models.size() && world)
+        memcpy(d->models[i].world, world, 16 * sizeof(float));
+}
+
+int Renderer::box_model_count() const {
+    return (int)d->models.size();
+}
+
 void Renderer::set_viewmodel_visible(bool v) { d->vm_visible = v; }
 
 void Renderer::render(const Camera& cam) {
