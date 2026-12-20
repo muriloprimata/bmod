@@ -14,6 +14,8 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
+
+using namespace JPH;
 #include <cmath>
 
 using namespace JPH;
