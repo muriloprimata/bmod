@@ -207,19 +207,6 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
             }
         }
 
-        {
-            std::string perr;
-            if (m_phys.init(perr)) {
-                m_phys_ok = true;
-                float ground_y = 0.0f;
-                m_phys.create_ground(ground_y);
-                m_phys.create_player(0.0f, ground_y + 1.2f, 8.0f);
-                m_phys.spawn_boxes(12, 0.0f, 8.0f, ground_y);
-                log("fisica ok");
-            } else {
-                log("fisica falhou: " + perr);
-            }
-        }
 
         m_renderer->set_viewmodel_visible(true);
         // azul escuro = tudo ok | amarelo = sem mapa | vermelho = sem esqueleto
