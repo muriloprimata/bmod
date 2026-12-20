@@ -8,14 +8,18 @@ include(FetchContent)
 set(JPH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(JPH_BUILD_VIEWER OFF CACHE BOOL "" FORCE)
 set(JPH_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(TARGET_SAMPLES OFF CACHE BOOL "" FORCE)
+set(TARGET_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+set(TARGET_VIEWER OFF CACHE BOOL "" FORCE)
 set(JPH_OBJECT_LAYER_BITS 16 CACHE STRING "" FORCE)
 FetchContent_Declare(
   Jolt
   GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git
   GIT_TAG v5.5.0
+  SOURCE_SUBDIR "Build"
 )
 FetchContent_MakeAvailable(Jolt)
-add_library(JoltLib ALIAS Jolt)
+set_property(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} PROPERTY VS_STARTUP_PROJECT bmod)
 
 add_library(bmod_gltf STATIC src/gltf_loader.cpp)
 target_include_directories(bmod_gltf PUBLIC src third_party)
@@ -26,9 +30,8 @@ endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
   add_executable(bmod WIN32 src/uwp_main.cpp src/renderer.cpp src/physics.cpp)
-  add_dependencies(bmod Jolt)
   target_include_directories(bmod PRIVATE generated src)
-  target_link_libraries(bmod PRIVATE bmod_gltf JoltLib d3d11 dxgi)
+  target_link_libraries(bmod PRIVATE bmod_gltf Jolt d3d11 dxgi)
   target_include_directories(bmod PRIVATE ${jolt_SOURCE_DIR})
   target_compile_options(bmod PRIVATE /EHsc /permissive- /utf-8 /sdl-)
 else()
