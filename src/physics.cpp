@@ -77,8 +77,9 @@ struct Physics::Impl {
 };
 
 bool Physics::init(std::string& err) {
-    // RegisterDefaultAllocator();
-    // RegisterTypes();
+    RegisterDefaultAllocator();
+    Factory::sInstance = new Factory();
+    RegisterTypes();
     m_impl = new Impl();
     m_impl->temp = new TempAllocatorImpl(10 * 1024 * 1024);
     // m_impl->jobs = new JobSystemSingleThreaded(cMaxPhysicsJobs);

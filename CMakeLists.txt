@@ -18,6 +18,7 @@ FetchContent_Declare(
   GIT_TAG v5.5.0
   SOURCE_SUBDIR "Build"
 )
+set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(Jolt)
 set_property(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} PROPERTY VS_STARTUP_PROJECT bmod)
 
