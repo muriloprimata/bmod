@@ -48,13 +48,13 @@ public:
 class ObjectVsBroadPhaseLayerFilterImpl final : public ObjectVsBroadPhaseLayerFilter {
 public:
     bool ShouldCollide(ObjectLayer inLayer1, BroadPhaseLayer inLayer2) const override {
-        return inLayer1 == Layers::MOVING && inLayer2 == BPLayers::MOVING;
+        return inLayer1 == Layers::MOVING;
     }
 };
 class ObjectLayerPairFilterImpl final : public ObjectLayerPairFilter {
 public:
     bool ShouldCollide(ObjectLayer inObject1, ObjectLayer inObject2) const override {
-        return inObject1 == Layers::MOVING && inObject2 == Layers::MOVING;
+        return (inObject1 == Layers::MOVING && inObject2 == Layers::MOVING) || (inObject1 == Layers::MOVING && inObject2 == Layers::NON_MOVING) || (inObject1 == Layers::NON_MOVING && inObject2 == Layers::MOVING);
     }
 };
 static BPLayerInterfaceImpl g_bp;
@@ -158,6 +158,7 @@ void Physics::move_player(float dt, const float* wish_dir, bool jump) {
         wish = wish.Normalized() * speed;
         v.SetX(wish.GetX()); v.SetZ(wish.GetZ());
     }
+    else { v.SetX(0); v.SetZ(0); }
     if (jump && m_player.on_ground) v.SetY(5.0f);
     ch->SetLinearVelocity(v);
 
@@ -181,7 +182,7 @@ bool Physics::crowbar_hit(const float* origin, const float* dir, float max_dist,
     if (!m_impl->system.GetNarrowPhaseQuery().CastRay(ray, hit)) return false;
     BodyID id = hit.mBodyID;
     Vec3 imp(dir[0] * impulse, dir[1] * impulse + 1.0f, dir[2] * impulse);
-    m_impl->bi->AddImpulse(id, imp);
+    if (m_impl->bi->GetMotionType(id) == EMotionType::Dynamic) m_impl->bi->AddImpulse(id, imp);
     return true;
 }
 }  // namespace bmod

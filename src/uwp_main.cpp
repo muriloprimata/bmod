@@ -76,6 +76,9 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
     float m_vm_off[3] = {0.22f, -0.24f, -0.48f};
     float m_vm_yaw = 0.f, m_vm_pitch = 0.f, m_vm_roll = 0.f, m_vm_scale = 1.f;
     float m_vm_base = 1.f, m_vm_center[3] = {0, 0, 0};
+    float m_swing_t = 0.f;
+    float m_vm_pitch_base = 0.f;
+    bool m_swing_hit = false;
     float m_tune_log = 0.f;
 
     IFrameworkView CreateView() { return *this; }
@@ -145,6 +148,7 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         m_vm_base = 0.55f / longest;  // o maior lado do modelo fica com ~0,55 m
         // se o modelo é "em pé" (eixo Y mais comprido), inclina pra frente
         m_vm_pitch = (sz[1] >= sz[0] && sz[1] >= sz[2]) ? -0.6f : 0.f;
+        m_vm_pitch_base = m_vm_pitch;
         if (!m_renderer->add_viewmodel(model, err)) {
             log("viewmodel: GPU falhou: " + err);
             return false;
@@ -311,7 +315,22 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
             float cy = std::cos(m_cam.yaw), sy = std::sin(m_cam.yaw);
             float cp = std::cos(m_cam.pitch), sp = std::sin(m_cam.pitch);
             float dir[3] = {sy * cp, sp, -cy * cp};
+            if (m_swing_t <= 0.f) { m_swing_t = 0.25f; }
             m_phys.crowbar_hit(m_cam.pos, dir, 2.0f, 15.0f);
+        }
+
+        if (m_swing_t > 0.f) {
+            m_swing_t -= dt;
+            float k = 1.f - (m_swing_t / 0.25f);
+            if (k < 0.f) k = 0.f;
+            if (k > 1.f) k = 1.f;
+            float ang = std::sin(k * 3.14159f) * 0.9f;
+            m_vm_pitch = m_vm_pitch_base - ang;
+            apply_vm();
+            if (m_swing_t <= 0.f) {
+                m_vm_pitch = m_vm_pitch_base;
+                apply_vm();
+            }
         }
 
         m_prev = cur;
