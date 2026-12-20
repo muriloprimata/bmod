@@ -25,6 +25,10 @@ public:
 
     void set_clear_color(float r, float g, float b);
     void render(const Camera& cam);
+    bool add_viewmodel(const Model& m, std::string& err);
+    void set_viewmodel_visible(bool v);
+    bool add_viewmodel(const Model& m, std::string& err);
+    void set_viewmodel_visible(bool v);
 
 private:
     struct Impl;

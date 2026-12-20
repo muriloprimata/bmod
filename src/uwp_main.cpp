@@ -120,6 +120,16 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
             log("sem mapa: usando chao simples");
         }
         // azul escuro = tudo ok | amarelo = sem mapa | vermelho = sem esqueleto
+        bmod::Model crowbar;
+        std::string crowbar_err;
+        const std::string crowbarPath = install + "\\Textures\\guns\\crowbarfodastico\\scene.gltf";
+        if (bmod::load_gltf(crowbarPath, crowbar, crowbar_err)) {
+            m_renderer->add_viewmodel(crowbar, crowbar_err);
+        } else {
+            log("crowbar falhou: " + crowbar_err);
+        }
+        m_renderer->set_viewmodel_visible(true);
+
         if (map_ok && skel_ok) m_renderer->set_clear_color(0.10f, 0.13f, 0.18f);
         else if (!skel_ok) m_renderer->set_clear_color(0.45f, 0.10f, 0.10f);
         else m_renderer->set_clear_color(0.40f, 0.35f, 0.10f);

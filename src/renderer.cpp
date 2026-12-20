@@ -100,6 +100,8 @@ struct Renderer::Impl {
     ComPtr<ID3D11DepthStencilState> dsOpaque, dsNoWrite;
     ComPtr<ID3D11ShaderResourceView> white;
     std::vector<GpuModel> models;
+    std::vector<GpuModel> viewmodels;
+    bool viewmodel_visible = true;
     int w = 0, h = 0;
     float clear[4] = {0.1f, 0.13f, 0.18f, 1.f};
 
@@ -303,6 +305,16 @@ bool Renderer::add_model(const Model& m, const float* world, std::string& err) {
     return true;
 }
 
+bool Renderer::add_viewmodel(const Model& m, std::string& err) {
+    if (!add_model(m, nullptr, err)) return false;
+    d->viewmodels.push_back(std::move(d->models.back()));
+    d->models.pop_back();
+    return true;
+}
+
+void Renderer::set_viewmodel_visible(bool v) { d->viewmodel_visible = v; }
+
+
 void Renderer::render(const Camera& cam) {
     Impl& s = *d;
     float f[3] = {std::sin(cam.yaw) * std::cos(cam.pitch), std::sin(cam.pitch), -std::cos(cam.yaw) * std::cos(cam.pitch)};
@@ -358,6 +370,36 @@ void Renderer::render(const Camera& cam) {
             }
         }
     }
+    if (s.viewmodel_visible && !s.viewmodels.empty()) {
+        s.ctx->ClearDepthStencilView(s.dsv.Get(), D3D11_CLEAR_DEPTH, 1.f, 0);
+        float vmView[16], vmProj[16], vmVP[16];
+        float vmPos[3] = {0.0f, 0.0f, 0.0f};
+        float vmDir[3] = {0.0f, 0.0f, -1.0f};
+        look_dir(vmView, vmPos, vmDir);
+        perspective(vmProj, 0.9f, (float)s.w / (float)s.h, 0.01f, 10.f);
+        mul4(vmProj, vmView, vmVP);
+        FrameCB vfc = fc;
+        memcpy(vfc.viewProj, vmVP, sizeof(vmVP));
+        vfc.eye[0] = 0; vfc.eye[1] = 0; vfc.eye[2] = 0; vfc.eye[3] = 1;
+        s.ctx->UpdateSubresource(s.cbFrame.Get(), 0, nullptr, &vfc, 0, 0);
+        for (GpuModel& gm : s.viewmodels) {
+            ObjCB oc;
+            float w[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0.28f,-0.28f,0.55f,1};
+            memcpy(oc.world, w, sizeof(oc.world));
+            s.ctx->UpdateSubresource(s.cbObj.Get(), 0, nullptr, &oc, 0, 0);
+            for (GpuPrim& gp : gm.prims) {
+                s.ctx->RSSetState(gp.double_sided ? s.rsNone.Get() : s.rsBack.Get());
+                s.ctx->UpdateSubresource(s.cbMat.Get(), 0, nullptr, &gp.mat, 0, 0);
+                s.ctx->PSSetShaderResources(0, 1, &gp.srv);
+                UINT stride = sizeof(Vertex), offset = 0;
+                ID3D11Buffer* vb = gp.vb.Get();
+                s.ctx->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+                s.ctx->IASetIndexBuffer(gp.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+                s.ctx->DrawIndexed(gp.index_count, 0, 0);
+            }
+        }
+    }
+
     s.swap->Present(1, 0);
 }
 
