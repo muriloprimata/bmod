@@ -68,9 +68,9 @@ jobs:
           Export-PfxCertificate -Cert "Cert:\CurrentUser\My\$($cert.Thumbprint)" -FilePath bmod.pfx -Password $pwd | Out-Null
           Export-Certificate -Cert $cert -FilePath out/bmod.cer | Out-Null
 
-          & "$bin\makeappx.exe" pack /d stage /p out/bmod.msix /nv /o
+          & "$bin\makeappx.exe" pack /d stage /p out/bmod_jolt3.msix /nv /o
           if ($LASTEXITCODE -ne 0) { throw "makeappx falhou" }
-          & "$bin\signtool.exe" sign /fd SHA256 /f bmod.pfx /p bmod out/bmod.msix
+          & "$bin\signtool.exe" sign /fd SHA256 /f bmod.pfx /p bmod out/bmod_jolt3.msix
           if ($LASTEXITCODE -ne 0) { throw "signtool falhou" }
 
       - uses: actions/upload-artifact@v4

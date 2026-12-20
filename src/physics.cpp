@@ -5,6 +5,7 @@
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -80,7 +81,7 @@ bool Physics::init(std::string& err) {
     RegisterTypes();
     m_impl = new Impl();
     m_impl->temp = new TempAllocatorImpl(10 * 1024 * 1024);
-    m_impl->jobs = new JobSystemThreadPool(cMaxPhysicsJobs, cMaxPhysicsBarriers, 2);
+    m_impl->jobs = new JobSystemSingleThreaded(cMaxPhysicsJobs);
     m_impl->system.Init(2048, 0, 2048, 2048, g_bp, g_objVsBp, g_objPair);
     m_impl->bi = &m_impl->system.GetBodyInterface();
     err.clear();
