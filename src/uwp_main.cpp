@@ -22,6 +22,8 @@
 
 #include "gltf_loader.h"
 #include "renderer.h"
+#include "physics.h"
+#include "physics.h"
 
 using namespace winrt;
 using namespace Windows::ApplicationModel::Core;
@@ -63,6 +65,10 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
     bool m_closed = false;
     bmod::Camera m_cam;
     std::unique_ptr<bmod::Renderer> m_renderer;
+    bmod::Physics m_phys;
+    bool m_phys_ok = false;
+    bmod::Physics m_phys;
+    bool m_phys_ok = false;
     GamepadButtons m_prev = GamepadButtons::None;
     bool m_fly = false;   // Menu: alterna andar / voar
     bool m_tune = false;  // View: liga/desliga o ajuste do pé de cabra
@@ -189,6 +195,34 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
             m_renderer->add_model(ground, nullptr, err);
             log("sem mapa: usando chao simples");
         }
+        {
+            std::string perr;
+            if (m_phys.init(perr)) {
+                m_phys_ok = true;
+                float ground_y = 0.0f;
+                m_phys.create_ground(ground_y);
+                m_phys.create_player(0.0f, ground_y + 1.2f, 8.0f);
+                m_phys.spawn_boxes(12, 0.0f, 8.0f, ground_y);
+                log("fisica ok");
+            } else {
+                log("fisica falhou: " + perr);
+            }
+        }
+
+        {
+            std::string perr;
+            if (m_phys.init(perr)) {
+                m_phys_ok = true;
+                float ground_y = 0.0f;
+                m_phys.create_ground(ground_y);
+                m_phys.create_player(0.0f, ground_y + 1.2f, 8.0f);
+                m_phys.spawn_boxes(12, 0.0f, 8.0f, ground_y);
+                log("fisica ok");
+            } else {
+                log("fisica falhou: " + perr);
+            }
+        }
+
         m_renderer->set_viewmodel_visible(true);
         // azul escuro = tudo ok | amarelo = sem mapa | vermelho = sem esqueleto
         if (map_ok && skel_ok) m_renderer->set_clear_color(0.10f, 0.13f, 0.18f);
@@ -241,24 +275,21 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         if (m_cam.pitch > 1.5f) m_cam.pitch = 1.5f;
         if (m_cam.pitch < -1.5f) m_cam.pitch = -1.5f;
 
-        // mover
-        float speed = m_fly ? 8.f : 5.f;
-        if (!m_tune) {  // no modo ajuste os ombros mexem no pé de cabra
-            if (held(GamepadButtons::RightShoulder)) speed *= m_fly ? 5.f : 2.f;
-            if (held(GamepadButtons::LeftShoulder)) speed *= 0.25f;
-        }
-        float cy = std::cos(m_cam.yaw), sy = std::sin(m_cam.yaw);
-        float cp = std::cos(m_cam.pitch), sp = std::sin(m_cam.pitch);
-        float rgt[3] = {cy, 0.f, sy};
-        if (m_fly) {
-            float fwd[3] = {sy * cp, sp, -cy * cp};
-            for (int i = 0; i < 3; i++) m_cam.pos[i] += (fwd[i] * ly + rgt[i] * lx) * speed * dt;
-            if (!m_tune) m_cam.pos[1] += ((float)r.RightTrigger - (float)r.LeftTrigger) * speed * dt;
-        } else {
-            float fwd[3] = {sy, 0.f, -cy};  // andando: só no plano
-            m_cam.pos[0] += (fwd[0] * ly + rgt[0] * lx) * speed * dt;
-            m_cam.pos[2] += (fwd[2] * ly + rgt[2] * lx) * speed * dt;
-            m_cam.pos[1] = kEye;
+        if (m_phys_ok) {
+            float wish[3] = {0, 0, 0};
+            float cy = std::cos(m_cam.yaw), sy = std::sin(m_cam.yaw);
+            float rgt[3] = {cy, 0.f, sy};
+            float fwd[3] = {sy, 0.f, -cy};
+            wish[0] = fwd[0] * ly + rgt[0] * lx;
+            wish[2] = fwd[2] * ly + rgt[2] * lx;
+            float len = std::sqrt(wish[0]*wish[0] + wish[2]*wish[2]);
+            if (len > 1e-4f) { wish[0] /= len; wish[2] /= len; }
+            bool jump = pressed(GamepadButtons::A);
+            m_phys.move_player(dt, wish, jump);
+            const auto& p = m_phys.player();
+            m_cam.pos[0] = p.pos[0];
+            m_cam.pos[1] = p.pos[1] + 0.9f;
+            m_cam.pos[2] = p.pos[2];
         }
 
         // ajuste do pé de cabra (View liga/desliga)
@@ -286,6 +317,13 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
                 if (m_tune_log > 1.5f) { m_tune_log = 0.f; log_vm("ajustando"); }
             }
         }
+        if (m_phys_ok && r.RightTrigger > 0.5f && !m_tune) {
+            float cy = std::cos(m_cam.yaw), sy = std::sin(m_cam.yaw);
+            float cp = std::cos(m_cam.pitch), sp = std::sin(m_cam.pitch);
+            float dir[3] = {sy * cp, sp, -cy * cp};
+            m_phys.crowbar_hit(m_cam.pos, dir, 2.0f, 15.0f);
+        }
+
         m_prev = cur;
     }
 };

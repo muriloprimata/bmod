@@ -4,22 +4,31 @@ project(bmod CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+include(FetchContent)
+set(JPH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(JPH_BUILD_VIEWER OFF CACHE BOOL "" FORCE)
+set(JPH_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(JPH_OBJECT_LAYER_BITS 16 CACHE STRING "" FORCE)
+FetchContent_Declare(
+  Jolt
+  GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git
+  GIT_TAG v5.5.0
+)
+FetchContent_MakeAvailable(Jolt)
+
 add_library(bmod_gltf STATIC src/gltf_loader.cpp)
 target_include_directories(bmod_gltf PUBLIC src third_party)
 if(MSVC)
-  # cgltf/stb usam fopen/strcpy: o aviso de "função insegura" virava erro (/sdl)
   target_compile_definitions(bmod_gltf PUBLIC _CRT_SECURE_NO_WARNINGS)
   target_compile_options(bmod_gltf PRIVATE /sdl- /utf-8)
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
-  # Xbox (UWP). Os shaders compilados vêm de generated/ (fxc roda no workflow).
-  add_executable(bmod WIN32 src/uwp_main.cpp src/renderer.cpp)
-  target_include_directories(bmod PRIVATE generated)
-  target_link_libraries(bmod PRIVATE bmod_gltf d3d11 dxgi)
+  add_executable(bmod WIN32 src/uwp_main.cpp src/renderer.cpp src/physics.cpp)
+  target_include_directories(bmod PRIVATE generated src)
+  target_link_libraries(bmod PRIVATE bmod_gltf Jolt d3d11 dxgi)
   target_compile_options(bmod PRIVATE /EHsc /permissive- /utf-8 /sdl-)
 else()
-  # ferramenta de linha de comando (Termux/Linux)
   add_executable(bmod_inspect src/inspect.cpp)
   target_link_libraries(bmod_inspect PRIVATE bmod_gltf)
 endif()
