@@ -77,12 +77,12 @@ struct Physics::Impl {
 };
 
 bool Physics::init(std::string& err) {
-    RegisterDefaultAllocator();
-    RegisterTypes();
+    // RegisterDefaultAllocator();
+    // RegisterTypes();
     m_impl = new Impl();
     m_impl->temp = new TempAllocatorImpl(10 * 1024 * 1024);
     // m_impl->jobs = new JobSystemSingleThreaded(cMaxPhysicsJobs);
-    // m_impl->system.Init(2048, 0, 2048, 2048, g_bp, g_objVsBp, g_objPair);
+    m_impl->system.Init(2048, 0, 2048, 2048, g_bp, g_objVsBp, g_objPair);
     m_impl->bi = &m_impl->system.GetBodyInterface();
     err.clear();
     return true;
@@ -91,7 +91,7 @@ bool Physics::init(std::string& err) {
 void Physics::step(float dt) {
     if (!m_impl) return;
     if (dt > 0.05f) dt = 0.05f;
-    // m_impl->system.Update(dt, 1, m_impl->temp, nullptr);
+    m_impl->system.Update(dt, 1, m_impl->temp, nullptr);
     for (auto& b : m_boxes) {
         BodyID id(b.id);
         RVec3 p = m_impl->bi->GetPosition(id);
