@@ -67,8 +67,6 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
     std::unique_ptr<bmod::Renderer> m_renderer;
     bmod::Physics m_phys;
     bool m_phys_ok = false;
-    bmod::Physics m_phys;
-    bool m_phys_ok = false;
     GamepadButtons m_prev = GamepadButtons::None;
     bool m_fly = false;   // Menu: alterna andar / voar
     bool m_tune = false;  // View: liga/desliga o ajuste do pé de cabra
