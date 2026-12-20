@@ -67,6 +67,12 @@ public:
     void OnAdjustBodyVelocity(const CharacterVirtual*, const Body&, Vec3&, Vec3&) override {}
 };
 
+class AllObjectLayerFilter final : public ObjectLayerFilter {
+public:
+    bool ShouldCollide(ObjectLayer) const override { return true; }
+};
+static AllObjectLayerFilter g_allObjFilter;
+
 struct Physics::Impl {
     TempAllocatorImpl* temp = nullptr;
     JobSystemSingleThreaded* jobs = nullptr;
