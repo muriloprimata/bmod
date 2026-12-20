@@ -15,6 +15,7 @@ FetchContent_Declare(
   GIT_TAG v5.5.0
 )
 FetchContent_MakeAvailable(Jolt)
+add_library(JoltLib ALIAS Jolt)
 
 add_library(bmod_gltf STATIC src/gltf_loader.cpp)
 target_include_directories(bmod_gltf PUBLIC src third_party)
@@ -25,8 +26,9 @@ endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
   add_executable(bmod WIN32 src/uwp_main.cpp src/renderer.cpp src/physics.cpp)
+  add_dependencies(bmod Jolt)
   target_include_directories(bmod PRIVATE generated src)
-  target_link_libraries(bmod PRIVATE bmod_gltf Jolt d3d11 dxgi)
+  target_link_libraries(bmod PRIVATE bmod_gltf JoltLib d3d11 dxgi)
   target_include_directories(bmod PRIVATE ${jolt_SOURCE_DIR})
   target_compile_options(bmod PRIVATE /EHsc /permissive- /utf-8 /sdl-)
 else()
