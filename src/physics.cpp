@@ -16,6 +16,9 @@
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 
 using namespace JPH;
+namespace bmod {
+
+using namespace JPH;
 #include <cmath>
 
 using namespace JPH;
@@ -174,3 +177,4 @@ bool Physics::crowbar_hit(const float* origin, const float* dir, float max_dist,
     m_impl->bi->AddImpulse(id, imp);
     return true;
 }
+}  // namespace bmod
