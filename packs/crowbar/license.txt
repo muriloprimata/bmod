@@ -1,0 +1,11 @@
+Model Information:
+* title:	Half-Life 2 Crowbar
+* source:	https://sketchfab.com/3d-models/half-life-2-crowbar-9a8a9bca43f3443ea6c943be8974d2df
+* author:	Redwthr (https://sketchfab.com/Redwthr)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Half-Life 2 Crowbar" (https://sketchfab.com/3d-models/half-life-2-crowbar-9a8a9bca43f3443ea6c943be8974d2df) by Redwthr (https://sketchfab.com/Redwthr) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
