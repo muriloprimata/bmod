@@ -61,6 +61,11 @@ static ObjectVsBroadPhaseLayerFilterImpl g_objVsBp;
 static ObjectLayerPairFilterImpl g_objPair;
 }  // namespace
 
+class EmptyContactListener final : public CharacterContactListener {
+public:
+    void OnAdjustBodyVelocity(const CharacterVirtual*, const Body&, Vec3&, Vec3&) override {}
+};
+
 struct Physics::Impl {
     TempAllocatorImpl* temp = nullptr;
     JobSystemThreadPool* jobs = nullptr;
@@ -154,11 +159,12 @@ void Physics::move_player(float dt, const float* wish_dir, bool jump) {
     if (jump && m_player.on_ground) v.SetY(5.0f);
     ch->SetLinearVelocity(v);
 
-    CharacterVirtual::DefaultContactListener listener;
+    
     CharacterVirtual::ExtendedUpdateSettings ext;
     ext.mStickToFloorStepDown = Vec3(0, -0.5f, 0);
     ext.mWalkStairsStepUp = Vec3(0, 0.3f, 0);
-    ch->ExtendedUpdate(dt, Vec3(0, -9.81f, 0), ext, g_bp, g_objVsBp, g_objPair, {}, listener);
+    static EmptyContactListener g_empty_listener;
+    ch->ExtendedUpdate(dt, Vec3(0, -9.81f, 0), ext, g_bp, g_objVsBp, g_objPair, {}, g_empty_listener);
 
     RVec3 p = ch->GetPosition();
     m_player.pos[0] = (float)p.GetX(); m_player.pos[1] = (float)p.GetY(); m_player.pos[2] = (float)p.GetZ();
