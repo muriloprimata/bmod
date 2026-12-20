@@ -141,8 +141,6 @@ void Physics::create_player(float x, float y, float z) {
     settings->mShape = m_impl->char_shape;
     settings->mSupportingVolume = Plane(Vec3::sAxisY(), -radius);
     settings->mMass = 80.0f;
-    static EmptyContactListener g_listener;
-    settings->mListener = &g_listener;
     settings->mMaxStrength = 500.0f;
     m_impl->character = new CharacterVirtual(settings, RVec3(x, y, z), Quat::sIdentity(), 0, &m_impl->system);
     m_player.pos[0] = x; m_player.pos[1] = y; m_player.pos[2] = z;
