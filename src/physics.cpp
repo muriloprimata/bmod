@@ -141,6 +141,8 @@ void Physics::create_player(float x, float y, float z) {
     settings->mShape = m_impl->char_shape;
     settings->mSupportingVolume = Plane(Vec3::sAxisY(), -radius);
     settings->mMass = 80.0f;
+    static EmptyContactListener g_listener;
+    settings->mListener = &g_listener;
     settings->mMaxStrength = 500.0f;
     m_impl->character = new CharacterVirtual(settings, RVec3(x, y, z), Quat::sIdentity(), 0, &m_impl->system);
     m_player.pos[0] = x; m_player.pos[1] = y; m_player.pos[2] = z;
@@ -163,8 +165,7 @@ void Physics::move_player(float dt, const float* wish_dir, bool jump) {
     CharacterVirtual::ExtendedUpdateSettings ext;
     ext.mStickToFloorStepDown = Vec3(0, -0.5f, 0);
     ext.mWalkStairsStepUp = Vec3(0, 0.3f, 0);
-    static EmptyContactListener g_empty_listener;
-    ch->ExtendedUpdate(dt, Vec3(0, -9.81f, 0), ext, g_bp, g_objVsBp, g_objPair, {}, g_empty_listener);
+    ch->ExtendedUpdate(dt, Vec3(0, -9.81f, 0), ext, BroadPhaseLayerFilter(), ObjectLayerFilter(), BodyFilter(), ShapeFilter(), *m_impl->temp);
 
     RVec3 p = ch->GetPosition();
     m_player.pos[0] = (float)p.GetX(); m_player.pos[1] = (float)p.GetY(); m_player.pos[2] = (float)p.GetZ();
