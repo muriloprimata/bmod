@@ -52,6 +52,10 @@ public:
     void set_viewmodel_world(const float* world);  // matriz no espaço da câmera
     void set_viewmodel_visible(bool v);
 
+    bool add_box_model(std::string& err);
+    void set_box_world(int i, const float* world);
+    int box_model_count() const;
+
     void set_clear_color(float r, float g, float b);
     void render(const Camera& cam);
 

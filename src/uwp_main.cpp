@@ -34,6 +34,7 @@ using namespace Windows::UI::Core;
 namespace {
 
 std::ofstream g_log;
+float g_ground_y = 0.0f;
 void log(const std::string& s) {
     if (g_log) { g_log << s << "\n"; g_log.flush(); }
 }
@@ -100,6 +101,7 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         for (auto& p : model.prims) tris += p.indices.size() / 3;
         log("ok " + path + " | prims " + std::to_string(model.prims.size()) + " | tris " + std::to_string(tris) +
             " | imagens " + std::to_string(model.images.size()));
+        if (path.find("gm_construct") != std::string::npos) g_ground_y = model.bmin[1];
         if (!m_renderer->add_model(model, world, err)) {
             log("GPU falhou: " + err);
             return false;
@@ -203,13 +205,15 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
             if (m_phys.init(perr)) {
                 log("fisica: init ok");
                 m_phys_ok = true;
-                float ground_y = 0.0f;
+                float ground_y = g_ground_y;
                 log("fisica: create_ground");
                 m_phys.create_ground(ground_y);
                 log("fisica: create_player");
                 m_phys.create_player(0.0f, ground_y + 1.2f, 8.0f);
                 log("fisica: spawn_boxes");
                 m_phys.spawn_boxes(12, 0.0f, 8.0f, ground_y);
+                std::string berr;
+                for (int i = 0; i < 12; i++) m_renderer->add_box_model(berr);
                 log("fisica ok");
             } else {
                 log("fisica falhou: " + perr);
@@ -280,6 +284,17 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
             if (len > 1e-4f) { wish[0] /= len; wish[2] /= len; }
             bool jump = pressed(GamepadButtons::A);
             m_phys.move_player(dt, wish, jump);
+            const auto& boxes = m_phys.boxes();
+            for (int i = 0; i < (int)boxes.size() && i < m_renderer->box_model_count(); i++) {
+                float w[16];
+                float x = boxes[i].pos[0], y = boxes[i].pos[1], z = boxes[i].pos[2];
+                float qx = boxes[i].quat[0], qy = boxes[i].quat[1], qz = boxes[i].quat[2], qw = boxes[i].quat[3];
+                w[0] = 1 - 2*(qy*qy + qz*qz); w[1] = 2*(qx*qy + qw*qz); w[2] = 2*(qx*qz - qw*qy); w[3] = 0;
+                w[4] = 2*(qx*qy - qw*qz); w[5] = 1 - 2*(qx*qx + qz*qz); w[6] = 2*(qy*qz + qw*qx); w[7] = 0;
+                w[8] = 2*(qx*qz + qw*qy); w[9] = 2*(qy*qz - qw*qx); w[10] = 1 - 2*(qx*qx + qy*qy); w[11] = 0;
+                w[12] = x; w[13] = y; w[14] = z; w[15] = 1;
+                m_renderer->set_box_world(i, w);
+            }
             const auto& p = m_phys.player();
             m_cam.pos[0] = p.pos[0];
             m_cam.pos[1] = p.pos[1] + 0.9f;

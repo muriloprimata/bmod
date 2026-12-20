@@ -92,6 +92,7 @@ struct Renderer::Impl {
     ComPtr<ID3D11ShaderResourceView> white;
     std::vector<GpuModel> models;
     std::vector<GpuModel> viewmodels;  // 0 ou 1
+    std::vector<GpuModel> boxes;
     bool vm_visible = true;
     int w = 0, h = 0;
     float clear[4] = {0.1f, 0.13f, 0.18f, 1.f};
