@@ -195,11 +195,16 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         }
         {
             std::string perr;
+            log("fisica: antes do init");
             if (m_phys.init(perr)) {
+                log("fisica: init ok");
                 m_phys_ok = true;
                 float ground_y = 0.0f;
+                log("fisica: create_ground");
                 m_phys.create_ground(ground_y);
+                log("fisica: create_player");
                 m_phys.create_player(0.0f, ground_y + 1.2f, 8.0f);
+                log("fisica: spawn_boxes");
                 m_phys.spawn_boxes(12, 0.0f, 8.0f, ground_y);
                 log("fisica ok");
             } else {
