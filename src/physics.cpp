@@ -132,7 +132,7 @@ void Physics::create_player(float x, float y, float z) {
     float half_h = 0.6f, radius = 0.3f;
     m_impl->char_shape = new CapsuleShape(half_h, radius);
     Ref<CharacterVirtualSettings> settings = new CharacterVirtualSettings();
-    settings->mMaxSlopeAngle = Degrees(45.0f);
+    settings->mMaxSlopeAngle = 0.785398f;
     settings->mShape = m_impl->char_shape;
     settings->mSupportingVolume = Plane(Vec3::sAxisY(), -radius);
     settings->mMass = 80.0f;
@@ -154,7 +154,7 @@ void Physics::move_player(float dt, const float* wish_dir, bool jump) {
     if (jump && m_player.on_ground) v.SetY(5.0f);
     ch->SetLinearVelocity(v);
 
-    DefaultCharacterVirtualContactListener listener;
+    CharacterVirtual::DefaultContactListener listener;
     CharacterVirtual::ExtendedUpdateSettings ext;
     ext.mStickToFloorStepDown = Vec3(0, -0.5f, 0);
     ext.mWalkStairsStepUp = Vec3(0, 0.3f, 0);
