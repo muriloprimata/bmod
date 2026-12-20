@@ -69,7 +69,7 @@ public:
 
 struct Physics::Impl {
     TempAllocatorImpl* temp = nullptr;
-    JobSystemThreadPool* jobs = nullptr;
+    JobSystemSingleThreaded* jobs = nullptr;
     PhysicsSystem system;
     BodyInterface* bi = nullptr;
     Ref<CharacterVirtual> character;
