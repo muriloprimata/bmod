@@ -65,7 +65,6 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
     bmod::Physics m_phys;
     bool m_phys_ok = false;
     bmod::Model m_map_model;
-    bmod::Model m_map_model;
     int m_box_base = 0;
     GamepadButtons m_prev = GamepadButtons::None;
     bool m_fly = false;

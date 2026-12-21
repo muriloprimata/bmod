@@ -25,6 +25,7 @@ public:
 
     // chão (box gigante) na altura ground_y
     void create_ground(float ground_y);
+    void create_mesh(const float* positions, int vertex_count, const uint32_t* indices, int index_count);
 
     // caixas dinâmicas espalhadas
     void spawn_boxes(int count, float center_x, float center_z, float ground_y);
