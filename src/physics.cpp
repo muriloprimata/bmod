@@ -67,6 +67,7 @@ public:
     void OnAdjustBodyVelocity(const CharacterVirtual*, const Body&, Vec3&, Vec3&) override {}
 };
 
+
 class AllBroadPhaseFilter final : public BroadPhaseLayerFilter {
 public:
     bool ShouldCollide(BroadPhaseLayer) const override { return true; }

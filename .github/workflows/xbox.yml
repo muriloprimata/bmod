@@ -45,6 +45,7 @@ jobs:
           if (-not $exe) { throw "bmod.exe nao encontrado" }
           New-Item -ItemType Directory -Force stage/Assets, out | Out-Null
           Copy-Item $exe.FullName stage/
+          if ($pri) { Copy-Item $pri.FullName stage/ }
           Copy-Item package/AppxManifest.xml stage/
           if (Test-Path packs) { Copy-Item packs stage/packs -Recurse }
           if (Test-Path extra) { New-Item -ItemType Directory -Force stage/packs | Out-Null; Copy-Item extra/* stage/packs -Recurse -Force }
@@ -67,6 +68,9 @@ jobs:
           $pwd = ConvertTo-SecureString -String "bmod" -Force -AsPlainText
           Export-PfxCertificate -Cert "Cert:\CurrentUser\My\$($cert.Thumbprint)" -FilePath bmod.pfx -Password $pwd | Out-Null
           Export-Certificate -Cert $cert -FilePath out/bmod.cer | Out-Null
+
+          $sdk = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Directory |
+                 Where-Object { $_.Name -match "^10\." } | Sort-Object { [version]$_.Name } | Select-Object -Last 1
 
           & "$bin\makeappx.exe" pack /d stage /p out/bmod_jolt3.msix /nv /o
           if ($LASTEXITCODE -ne 0) { throw "makeappx falhou" }
