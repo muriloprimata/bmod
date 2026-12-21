@@ -60,6 +60,7 @@ public:
     void render(const Camera& cam);
 
 private:
+    int m_box_base = -1;
     struct Impl;
     std::unique_ptr<Impl> d;
 };

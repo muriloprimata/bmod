@@ -68,6 +68,7 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
     std::unique_ptr<bmod::Renderer> m_renderer;
     bmod::Physics m_phys;
     bool m_phys_ok = false;
+    float m_ground_y = 0.0f;
     GamepadButtons m_prev = GamepadButtons::None;
     bool m_fly = false;   // Menu: alterna andar / voar
     bool m_tune = false;  // View: liga/desliga o ajuste do pé de cabra
@@ -102,6 +103,16 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         log("ok " + path + " | prims " + std::to_string(model.prims.size()) + " | tris " + std::to_string(tris) +
             " | imagens " + std::to_string(model.images.size()));
         if (path.find("gm_construct") != std::string::npos) g_ground_y = model.bmin[1];
+        if (path.find("gm_construct") != std::string::npos) {
+            float gy = 1e9f;
+            for (const auto& pr : model.prims) {
+                for (const auto& v : pr.vertices) {
+                    float dx = v.pos[0] - 0.0f, dz = v.pos[2] - 8.0f;
+                    if (dx*dx + dz*dz < 25.0f && v.pos[1] < gy) gy = v.pos[1];
+                }
+            }
+            if (gy < 1e8f) { m_ground_y = gy; log("chao detectado em y=" + std::to_string(gy)); }
+        }
         if (!m_renderer->add_model(model, world, err)) {
             log("GPU falhou: " + err);
             return false;
@@ -205,7 +216,7 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
             if (m_phys.init(perr)) {
                 log("fisica: init ok");
                 m_phys_ok = true;
-                float ground_y = g_ground_y;
+                float ground_y = m_ground_y;
                 log("fisica: create_ground");
                 m_phys.create_ground(ground_y);
                 log("fisica: create_player");

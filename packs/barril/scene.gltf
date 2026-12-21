@@ -1,0 +1,281 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "bmod obj2gltf.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "model",
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 8,
+      "NORMAL": 9,
+      "TEXCOORD_0": 10
+     },
+     "indices": 11,
+     "material": 2
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "Material",
+   "doubleSided": true,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.64,
+     0.64,
+     0.64,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 1.0
+   }
+  },
+  {
+   "name": "Side_Wood",
+   "doubleSided": true,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.64,
+     0.64,
+     0.64,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 1.0
+   }
+  },
+  {
+   "name": "Metal_Strip",
+   "doubleSided": true,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.64,
+     0.64,
+     0.64,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 1.0
+   }
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 16,
+   "type": "VEC3",
+   "min": [
+    -17.072548,
+    0.0,
+    -17.072548
+   ],
+   "max": [
+    17.072548,
+    22.855921,
+    17.072548
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 16,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 16,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5125,
+   "count": 24,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 13064,
+   "type": "VEC3",
+   "min": [
+    -5.089036,
+    0.680107,
+    -5.091587
+   ],
+   "max": [
+    5.089036,
+    12.837588,
+    5.091586
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 13064,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 13064,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5125,
+   "count": 20370,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 10224,
+   "type": "VEC3",
+   "min": [
+    -5.108683,
+    0.680107,
+    -5.111243
+   ],
+   "max": [
+    5.108683,
+    12.837588,
+    5.111242
+   ]
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5126,
+   "count": 10224,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 10224,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5125,
+   "count": 15876,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 192,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 192,
+   "byteLength": 192,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 384,
+   "byteLength": 128,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 512,
+   "byteLength": 96,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 608,
+   "byteLength": 156768,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 157376,
+   "byteLength": 156768,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 314144,
+   "byteLength": 104512,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 418656,
+   "byteLength": 81480,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 500136,
+   "byteLength": 122688,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 622824,
+   "byteLength": 122688,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 745512,
+   "byteLength": 81792,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 827304,
+   "byteLength": 63504,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "scene.bin",
+   "byteLength": 890808
+  }
+ ]
+}

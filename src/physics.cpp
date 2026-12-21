@@ -67,6 +67,12 @@ public:
     void OnAdjustBodyVelocity(const CharacterVirtual*, const Body&, Vec3&, Vec3&) override {}
 };
 
+class AllBroadPhaseFilter final : public BroadPhaseLayerFilter {
+public:
+    bool ShouldCollide(BroadPhaseLayer) const override { return true; }
+};
+static AllBroadPhaseFilter g_allBpFilter;
+
 class AllObjectLayerFilter final : public ObjectLayerFilter {
 public:
     bool ShouldCollide(ObjectLayer) const override { return true; }
@@ -172,7 +178,7 @@ void Physics::move_player(float dt, const float* wish_dir, bool jump) {
     CharacterVirtual::ExtendedUpdateSettings ext;
     ext.mStickToFloorStepDown = Vec3(0, -0.5f, 0);
     ext.mWalkStairsStepUp = Vec3(0, 0.3f, 0);
-    ch->ExtendedUpdate(dt, Vec3(0, -9.81f, 0), ext, BroadPhaseLayerFilter(), g_allObjFilter, BodyFilter(), ShapeFilter(), *m_impl->temp);
+    ch->ExtendedUpdate(dt, Vec3(0, -9.81f, 0), ext, g_allBpFilter, g_allObjFilter, BodyFilter(), ShapeFilter(), *m_impl->temp);
 
     RVec3 p = ch->GetPosition();
     m_player.pos[0] = (float)p.GetX(); m_player.pos[1] = (float)p.GetY(); m_player.pos[2] = (float)p.GetZ();

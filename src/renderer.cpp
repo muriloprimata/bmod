@@ -368,16 +368,17 @@ bool Renderer::add_box_model(std::string& err) {
         2,3,7, 2,7,6, 0,2,6, 0,6,4, 1,5,7, 1,7,3
     };
     m.prims.push_back(p);
+    if (m_box_base < 0) m_box_base = (int)d->models.size();
     return add_model(m, nullptr, err);
 }
 
 void Renderer::set_box_world(int i, const float* world) {
-    if (i >= 0 && i < (int)d->models.size() && world)
-        memcpy(d->models[i].world, world, 16 * sizeof(float));
+    if (m_box_base >= 0 && i >= 0 && m_box_base + i < (int)d->models.size() && world)
+        memcpy(d->models[m_box_base + i].world, world, 16 * sizeof(float));
 }
 
 int Renderer::box_model_count() const {
-    return (int)d->models.size();
+    return m_box_base < 0 ? 0 : (int)d->models.size() - m_box_base;
 }
 
 void Renderer::set_viewmodel_visible(bool v) { d->vm_visible = v; }
