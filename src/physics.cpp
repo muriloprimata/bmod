@@ -188,6 +188,48 @@ void Physics::move_player(float dt, const float* wish_dir, bool jump) {
     m_player.on_ground = ch->GetGroundState() == CharacterVirtual::EGroundState::OnGround;
 }
 
+void Physics::create_mesh(const float* positions, int vertex_count, const uint32_t* indices, int index_count) {
+    if (!m_impl) return;
+    VertexList verts;
+    verts.reserve(vertex_count);
+    for (int i = 0; i < vertex_count; i++) {
+        verts.push_back(Vec3(positions[i*3], positions[i*3+1], positions[i*3+2]));
+    }
+    IndexedTriangleList tris;
+    tris.reserve(index_count / 3);
+    for (int i = 0; i < index_count; i += 3) {
+        tris.push_back(IndexedTriangle(indices[i], indices[i+1], indices[i+2]));
+    }
+    MeshShapeSettings settings(verts, tris);
+    settings.mPerTriangleUserData = false;
+    ShapeResult result = settings.Create();
+    if (result.IsValid()) {
+        BodyCreationSettings bcs(result.Get(), RVec3(0, 0, 0), Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+        m_impl->bi->CreateAndAddBody(bcs, EActivation::DontActivate);
+    }
+}
+
+void Physics::create_mesh(const float* positions, int vertex_count, const uint32_t* indices, int index_count) {
+    if (!m_impl) return;
+    VertexList verts;
+    verts.reserve(vertex_count);
+    for (int i = 0; i < vertex_count; i++) {
+        verts.push_back(Vec3(positions[i*3], positions[i*3+1], positions[i*3+2]));
+    }
+    IndexedTriangleList tris;
+    tris.reserve(index_count / 3);
+    for (int i = 0; i < index_count; i += 3) {
+        tris.push_back(IndexedTriangle(indices[i], indices[i+1], indices[i+2]));
+    }
+    MeshShapeSettings settings(verts, tris);
+    settings.mPerTriangleUserData = false;
+    ShapeResult result = settings.Create();
+    if (result.IsValid()) {
+        BodyCreationSettings bcs(result.Get(), RVec3(0, 0, 0), Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+        m_impl->bi->CreateAndAddBody(bcs, EActivation::DontActivate);
+    }
+}
+
 bool Physics::crowbar_hit(const float* origin, const float* dir, float max_dist, float impulse) {
     if (!m_impl) return false;
     RRayCast ray(RVec3(origin[0], origin[1], origin[2]), Vec3(dir[0], dir[1], dir[2]) * max_dist);
