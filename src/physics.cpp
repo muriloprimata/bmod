@@ -10,6 +10,7 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Collision/RayCast.h>
@@ -193,7 +194,7 @@ void Physics::create_mesh(const float* positions, int vertex_count, const uint32
     VertexList verts;
     verts.reserve(vertex_count);
     for (int i = 0; i < vertex_count; i++) {
-        verts.push_back(Vec3(positions[i*3], positions[i*3+1], positions[i*3+2]));
+        verts.push_back(Float3(positions[i*3], positions[i*3+1], positions[i*3+2]));
     }
     IndexedTriangleList tris;
     tris.reserve(index_count / 3);
@@ -202,13 +203,6 @@ void Physics::create_mesh(const float* positions, int vertex_count, const uint32
     }
     MeshShapeSettings settings(verts, tris);
     settings.mPerTriangleUserData = false;
-    ShapeResult result = settings.Create();
-    if (result.IsValid()) {
-        BodyCreationSettings bcs(result.Get(), RVec3(0, 0, 0), Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
-        m_impl->bi->CreateAndAddBody(bcs, EActivation::DontActivate);
-    }
-}
-
     ShapeResult result = settings.Create();
     if (result.IsValid()) {
         BodyCreationSettings bcs(result.Get(), RVec3(0, 0, 0), Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
