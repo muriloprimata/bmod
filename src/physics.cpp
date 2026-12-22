@@ -203,7 +203,7 @@ void Physics::create_mesh(const float* positions, int vertex_count, const uint32
     }
     MeshShapeSettings settings(verts, tris);
     settings.mPerTriangleUserData = false;
-    ShapeResult result = settings.Create();
+    ShapeSettings::ShapeResult result = settings.Create();
     if (result.IsValid()) {
         BodyCreationSettings bcs(result.Get(), RVec3(0, 0, 0), Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
         m_impl->bi->CreateAndAddBody(bcs, EActivation::DontActivate);
