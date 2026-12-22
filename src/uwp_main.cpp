@@ -64,7 +64,8 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
     std::unique_ptr<bmod::Renderer> m_renderer;
     bmod::Physics m_phys;
     bool m_phys_ok = false;
-    bmod::Model m_map_model;
+    std::vector<float> m_map_pos;
+    std::vector<uint32_t> m_map_idx;
     int m_box_base = 0;
     GamepadButtons m_prev = GamepadButtons::None;
     bool m_fly = false;
@@ -201,6 +202,10 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
                 float ground_y = 0.0f;
                 log("fisica: create_ground");
                 m_phys.create_ground(ground_y);
+                if (!m_map_pos.empty()) {
+                    log("fisica: create_mesh");
+                    m_phys.create_mesh(m_map_pos.data(), (int)(m_map_pos.size()/3), m_map_idx.data(), (int)m_map_idx.size());
+                }
                 m_phys.create_player(0.0f, ground_y + 1.2f, 8.0f);
                 log("fisica: spawn_boxes");
                 m_phys.spawn_boxes(12, 0.0f, 8.0f, ground_y);

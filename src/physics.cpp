@@ -49,13 +49,13 @@ public:
 class ObjectVsBroadPhaseLayerFilterImpl final : public ObjectVsBroadPhaseLayerFilter {
 public:
     bool ShouldCollide(ObjectLayer inLayer1, BroadPhaseLayer inLayer2) const override {
-        return inLayer1 == Layers::MOVING;
+        return true;
     }
 };
 class ObjectLayerPairFilterImpl final : public ObjectLayerPairFilter {
 public:
     bool ShouldCollide(ObjectLayer inObject1, ObjectLayer inObject2) const override {
-        return (inObject1 == Layers::MOVING && inObject2 == Layers::MOVING) || (inObject1 == Layers::MOVING && inObject2 == Layers::NON_MOVING) || (inObject1 == Layers::NON_MOVING && inObject2 == Layers::MOVING);
+        return true;
     }
 };
 static BPLayerInterfaceImpl g_bp;
@@ -198,8 +198,20 @@ void Physics::create_mesh(const float* positions, int vertex_count, const uint32
     }
     IndexedTriangleList tris;
     tris.reserve(index_count / 3);
-    for (int i = 0; i < index_count; i += 3) {
-        tris.push_back(IndexedTriangle(indices[i], indices[i+1], indices[i+2]));
+    for (int i = 0; i + 2 < index_count; i += 3) {
+        uint32_t a = indices[i], b = indices[i+1], c = indices[i+2];
+        if (a >= (uint32_t)vertex_count || b >= (uint32_t)vertex_count || c >= (uint32_t)vertex_count) continue;
+        if (a == b || b == c || a == c) continue;
+        const float* pa = &positions[a*3];
+        const float* pb = &positions[b*3];
+        const float* pc = &positions[c*3];
+        float e1x = pb[0]-pa[0], e1y = pb[1]-pa[1], e1z = pb[2]-pa[2];
+        float e2x = pc[0]-pa[0], e2y = pc[1]-pa[1], e2z = pc[2]-pa[2];
+        float cx = e1y*e2z - e1z*e2y;
+        float cy = e1z*e2x - e1x*e2z;
+        float cz = e1x*e2y - e1y*e2x;
+        if (cx*cx + cy*cy + cz*cz < 1e-12f) continue;
+        tris.push_back(IndexedTriangle(a, b, c));
     }
     MeshShapeSettings settings(verts, tris);
     settings.mPerTriangleUserData = false;
