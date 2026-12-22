@@ -97,7 +97,6 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         for (auto& p : model.prims) tris += p.indices.size() / 3;
         log("ok " + path + " | prims " + std::to_string(model.prims.size()) + " | tris " + std::to_string(tris) +
             " | imagens " + std::to_string(model.images.size()));
-        if (path.find("gm_construct") != std::string::npos) m_map_model = model;
         if (!m_renderer->add_model(model, world, err)) {
             log("GPU falhou: " + err);
             return false;
@@ -202,18 +201,6 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
                 float ground_y = 0.0f;
                 log("fisica: create_ground");
                 m_phys.create_ground(ground_y);
-                log("fisica: create_mesh");
-                {
-                    std::vector<float> pos;
-                    std::vector<uint32_t> idx;
-                    for (const auto& pr : m_map_model.prims) {
-                        uint32_t base = (uint32_t)(pos.size() / 3);
-                        for (const auto& v : pr.vertices) { pos.push_back(v.pos[0]); pos.push_back(v.pos[1]); pos.push_back(v.pos[2]); }
-                        for (uint32_t i : pr.indices) idx.push_back(base + i);
-                    }
-                    if (!pos.empty()) m_phys.create_mesh(pos.data(), (int)(pos.size()/3), idx.data(), (int)idx.size());
-                }
-                log("fisica: create_player");
                 m_phys.create_player(0.0f, ground_y + 1.2f, 8.0f);
                 log("fisica: spawn_boxes");
                 m_phys.spawn_boxes(12, 0.0f, 8.0f, ground_y);
